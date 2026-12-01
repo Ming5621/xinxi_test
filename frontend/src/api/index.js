@@ -13,6 +13,18 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+async function redirectIfUnlicensed(data) {
+  const detail = data?.detail
+  if (!detail || typeof detail !== 'object' || detail.code !== 'license_required') return false
+  const { useLicenseStore } = await import('@/stores/license')
+  const store = useLicenseStore()
+  store.loaded = false
+  await store.refresh()
+  router.push(store.local ? '/activate' : '/license-locked')
+  ElMessage.error(detail.message || '系统未激活，请联系教师在教师机上完成激活')
+  return true
+}
+
 function handleUnauthorized(error) {
   const url = error.config?.url || ''
   const isLoginRequest = ['/auth/login', '/auth/student-login', '/auth/student-password'].includes(url)
@@ -31,7 +43,10 @@ function handleUnauthorized(error) {
 
 api.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
+    if (error.response?.status === 403 && await redirectIfUnlicensed(error.response.data)) {
+      return Promise.reject(error)
+    }
     const msg = error.response?.data?.detail || '请求失败'
     if (error.response?.status === 401) {
       return handleUnauthorized(error)
@@ -54,13 +69,14 @@ async function downloadExport(path, params = {}, filename = 'export.xlsx') {
     throw new Error('未授权')
   }
   if (!res.ok) {
-    let detail = '导出失败'
+    let data = null
     try {
-      const data = await res.json()
-      if (typeof data?.detail === 'string' && data.detail) detail = data.detail
+      data = await res.json()
     } catch {
-      // 响应不是 JSON 时沿用统一提示
+      data = null
     }
+    if (await redirectIfUnlicensed(data)) throw new Error('系统未激活')
+    const detail = typeof data?.detail === 'string' && data.detail ? data.detail : '导出失败'
     ElMessage.error(detail)
     throw new Error(detail)
   }

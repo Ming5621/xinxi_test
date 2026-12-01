@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """启动考试系统服务器"""
+import os
 import socket
 import subprocess
 import sys
@@ -33,7 +34,11 @@ def main():
     print(f"\n服务器启动中...")
     print(f"  教师机访问: http://localhost:{port}")
     print(f"  学生机访问: http://{ip}:{port}")
-    print(f"\n登录说明:")
+    if os.environ.get("EXAM_LICENSE_SKIP") == "1":
+        print("\n开发模式：已跳过授权检查")
+    else:
+        print("\n未激活时请在教师机本机浏览器输入序列码。开发调试可设置 EXAM_LICENSE_SKIP=1")
+    print(f"登录说明:")
     print(f"  教师: teacher1~teacher4 / teacher123")
     print("  学生: 选择班级，使用姓名和密码登录")
     print("=" * 50)

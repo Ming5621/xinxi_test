@@ -12,6 +12,7 @@ tests = [
     ("单元测试", [sys.executable, "tests/test_typing_utils.py"]),
     ("隔离 API 回归测试", [sys.executable, "tests/test_regressions.py"]),
     ("API 集成测试", [sys.executable, "tests/test_api.py"]),
+    ("教师机授权", [sys.executable, "tests/test_license_client.py"]),
     ("边界情况测试", [sys.executable, "tests/test_edge_cases.py"]),
     ("前端 E2E 测试", ["node", "tests/test_e2e.mjs"]),
     ("前端打字回归测试", ["node", "tests/test_typing_e2e.mjs"]),

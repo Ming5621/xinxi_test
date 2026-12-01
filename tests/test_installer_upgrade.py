@@ -33,6 +33,7 @@ class InstallerUpgradeTests(unittest.TestCase):
             (folder / 'exam_system.db-shm').write_bytes(b'shm-sidecar-fixture')
             (folder / 'images').mkdir()
             (folder / 'images' / '图片.png').write_bytes(bytes(range(256)))
+            (folder / 'license.json').write_text('{"algorithm":"Ed25519","payload":"kept","signature":"kept"}', encoding='utf-8')
         self.before = self.hashes()
 
     def tearDown(self):

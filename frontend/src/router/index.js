@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useLicenseStore } from '@/stores/license'
 
 function homePath(role) {
   if (role === 'admin') return '/admin'
@@ -7,6 +8,16 @@ function homePath(role) {
 }
 
 const routes = [
+  {
+    path: '/activate',
+    name: 'Activate',
+    component: () => import('@/views/Activate.vue'),
+  },
+  {
+    path: '/license-locked',
+    name: 'LicenseLocked',
+    component: () => import('@/views/LicenseLocked.vue'),
+  },
   {
     path: '/login',
     name: 'Login',
@@ -70,7 +81,16 @@ function loadStoredUser() {
   }
 }
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
+  const license = useLicenseStore()
+  if (!license.loaded) await license.refresh()
+  if (!license.activated) {
+    const name = license.local ? 'Activate' : 'LicenseLocked'
+    if (to.name === name) return next()
+    return next({ name })
+  }
+  if (to.name === 'Activate' || to.name === 'LicenseLocked') return next('/login')
+
   const token = localStorage.getItem('token')
   const user = loadStoredUser()
 

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 _test_dir = tempfile.TemporaryDirectory(prefix="exam-regressions-")
 os.environ["EXAM_SYSTEM_DATA_DIR"] = _test_dir.name
+os.environ["EXAM_LICENSE_SKIP"] = "1"
 os.environ["EXAM_SYSTEM_BUNDLE_DIR"] = _test_dir.name
 static = Path(_test_dir.name) / "frontend" / "dist"
 (static / "assets").mkdir(parents=True)

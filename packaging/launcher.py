@@ -12,7 +12,7 @@
   ExamSystem.exe              # GUI 启动器
   ExamSystem.exe --serve 18765  # 仅启动服务（内部调用）
 
-版权所有 © 柴延明
+版权所有 © 青岛明拓创意信息科技有限责任公司
 """
 from __future__ import annotations
 
@@ -551,7 +551,7 @@ class LauncherApp:
 
         tk.Label(
             self.root,
-            text=f"版权所有 © 柴延明 · 保留所有权利 · v{APP_VERSION}",
+            text=f"版权所有 © 青岛明拓创意信息科技有限责任公司 · 保留所有权利 · v{APP_VERSION}",
             font=("Microsoft YaHei UI", 9),
             fg=self.MUTED,
             bg=self.BG,

@@ -4,7 +4,7 @@
 
 #define MyAppName "微机教室考试系统"
 #define MyAppVersion "1.2.19"
-#define MyAppPublisher "柴延明"
+#define MyAppPublisher "青岛明拓创意信息科技有限责任公司"
 #define MyAppExeName "ExamSystem.exe"
 #define MyDataDir "微机教室考试系统"
 
@@ -13,8 +13,8 @@ AppId={{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppCopyright=版权所有 © 柴延明 · 保留所有权利
-VersionInfoCopyright=版权所有 © 柴延明 · 保留所有权利
+AppCopyright=版权所有 © 青岛明拓创意信息科技有限责任公司 · 保留所有权利
+VersionInfoCopyright=版权所有 © 青岛明拓创意信息科技有限责任公司 · 保留所有权利
 InfoBeforeFile=copyright.txt
 DisableWelcomePage=no
 DefaultDirName={autopf}\{#MyAppName}

@@ -93,7 +93,15 @@ hiddenimports = [
     "zoneinfo",
     "app.timeutil",
     "app.sync_pack",
+    "app.license_check",
+    "app.routers.license",
+    "cryptography",
+    "cryptography.hazmat.primitives.asymmetric.ed25519",
 ]
+try:
+    hiddenimports += collect_submodules("cryptography")
+except ImportError as exc:
+    raise SystemExit("未安装 cryptography。请先安装 backend/requirements.txt 再打包。") from exc
 
 # Windows 没有系统 IANA 时区库。zoneinfo 运行时用 importlib.resources 按字符串
 # 读取 tzdata 里的数据文件，PyInstaller 跟踪不到这些隐式导入，必须显式收集。

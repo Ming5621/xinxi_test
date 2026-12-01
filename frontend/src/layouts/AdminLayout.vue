@@ -27,6 +27,7 @@
       </el-menu>
 
       <div class="sidebar-footer">
+        <div v-if="license.customer" class="license-note">授权：{{ license.customer }}</div>
         <div class="user-info">
           <el-avatar :size="36" style="background: #0ea5e9">{{ auth.user?.name?.[0] }}</el-avatar>
           <div>
@@ -60,11 +61,13 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { useLicenseStore } from '@/stores/license'
 import CopyrightFooter from '@/components/CopyrightFooter.vue'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const license = useLicenseStore()
 
 const activeMenu = computed(() => route.path)
 
@@ -140,6 +143,14 @@ async function handleLogout() {
 .user-role {
   color: #94a3b8;
   font-size: 12px;
+}
+
+.license-note {
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-bottom: 10px;
+  word-break: break-all;
 }
 
 .top-header {

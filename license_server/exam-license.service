@@ -1,0 +1,36 @@
+[Unit]
+Description=Exam System License Administration
+After=network.target
+
+[Service]
+Type=simple
+User=exam-license
+Group=exam-license
+WorkingDirectory=/opt/exam-license
+Environment=LICENSE_DATA_DIR=/var/lib/exam-license
+Environment=LICENSE_SECURE_COOKIE=1
+Environment=LICENSE_COOKIE_PATH=/exam-license/
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/exam-license/.venv/bin/uvicorn license_server.app:create_app --factory --host 127.0.0.1 --port 18991 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=5
+StateDirectory=exam-license
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=256M
+CPUQuota=50%
+TasksMax=64
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/exam-license
+
+[Install]
+WantedBy=multi-user.target

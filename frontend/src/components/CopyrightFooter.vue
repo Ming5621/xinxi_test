@@ -2,7 +2,7 @@
   <footer class="copyright-footer" :class="{ light }">
     <span>微机教室在线考试系统</span>
     <span class="dot">·</span>
-    <span>版权所有 © {{ year }} 柴延明</span>
+    <span>版权所有 © {{ year }} 青岛明拓创意信息科技有限责任公司</span>
     <span class="dot">·</span>
     <span>保留所有权利</span>
   </footer>

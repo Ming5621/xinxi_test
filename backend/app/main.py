@@ -5,8 +5,9 @@ from fastapi.staticfiles import StaticFiles
 
 from .auth import auth_signing_key, migrate_student_passwords
 from .database import Base, engine
+from .license_check import LicenseGate
 from .paths import get_static_dir
-from .routers import auth, classes, exams, export_data, import_data, presence, stats, typing, users
+from .routers import auth, classes, exams, export_data, import_data, license, presence, stats, typing, users
 
 Base.metadata.create_all(bind=engine)
 migrate_student_passwords(engine)
@@ -21,7 +22,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(LicenseGate)
 
+app.include_router(license.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(classes.router)
