@@ -9,6 +9,7 @@
       <div class="login-card">
         <h2>系统激活</h2>
         <p class="login-subtitle">输入授权序列码。激活只需一次，之后断开互联网也可以组织考试。</p>
+        <p v-if="license.statusError" class="form-error">{{ license.statusError }}</p>
 
         <el-form @submit.prevent="submit">
           <el-form-item>
@@ -46,11 +47,11 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useLicenseStore } from '@/stores/license'
+import { useLicenseRecovery } from '@/composables/useLicenseRecovery'
 import CopyrightFooter from '@/components/CopyrightFooter.vue'
 
 const router = useRouter()
-const license = useLicenseStore()
+const { license } = useLicenseRecovery()
 const serial = ref('')
 const deviceName = ref('')
 const loading = ref(false)

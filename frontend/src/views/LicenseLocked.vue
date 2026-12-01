@@ -7,8 +7,9 @@
 
     <div class="login-container">
       <div class="login-card">
-        <h2>系统尚未激活</h2>
-        <p class="login-subtitle">请联系教师在教师机上完成激活。</p>
+        <h2>{{ license.statusError ? '暂时无法查询授权状态' : '系统尚未激活' }}</h2>
+        <p class="login-subtitle">{{ license.statusError || '请联系教师在教师机上完成激活，完成后此页面会自动进入系统。' }}</p>
+        <el-button type="primary" :loading="checking" @click="check">重新检查</el-button>
         <p class="paste-hint">如果这是教师机，请用启动器打开的本机地址访问，地址以 127.0.0.1 开头。</p>
       </div>
     </div>
@@ -19,6 +20,9 @@
 
 <script setup>
 import CopyrightFooter from '@/components/CopyrightFooter.vue'
+import { useLicenseRecovery } from '@/composables/useLicenseRecovery'
+
+const { license, checking, check } = useLicenseRecovery()
 </script>
 
 <style scoped>

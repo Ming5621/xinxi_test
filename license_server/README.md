@@ -1,6 +1,6 @@
 # 考试系统授权中心
 
-独立 FastAPI 服务 + 无构建依赖的中文管理页面。与原考试系统代码、数据库、账号分离。本目录实现云端管理和签发；教师机的激活页面、后端拦截与本地验签尚需接入。
+独立 FastAPI 服务 + 无构建依赖的中文管理页面。与原考试系统代码、数据库、账号分离。本目录实现云端管理和签发；教师机已接入激活页面、后端拦截与本地验签，首次联网激活后可离线使用。
 
 ## 功能
 
@@ -14,7 +14,7 @@
 
 ## 本地运行
 
-在项目根目录运行（使用独立虚拟环境）：
+在项目根目录运行（Python 3.10+，使用独立虚拟环境）：
 
 ```sh
 python3 -m venv license_server/.venv
@@ -70,7 +70,11 @@ sudo -u exam-license env LICENSE_DATA_DIR=/var/lib/exam-license /opt/exam-licens
 ## 验证
 
 ```sh
-.venv/bin/python -m unittest discover -s license_server/tests -v
+python -m pip install -r tests/requirements.txt
+python -m unittest discover -s license_server/tests -v
+python tests/test_license_client.py
+npm --prefix frontend ci
+npm --prefix frontend run test:license
 node --check license_server/static/app.js
 ```
 

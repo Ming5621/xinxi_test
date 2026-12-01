@@ -14,6 +14,7 @@
 - 使用步骤：解压 zip → 双击 `ExamSystem.exe`（保持窗口不关）
 - 程序会自动选择空闲端口（优先 `18765`），放行防火墙，并自动打开浏览器
 - 本机/学生机地址以启动器窗口显示为准（例如 `http://127.0.0.1:18765`）
+- v1.2.20 起首次使用需在教师机本机地址输入序列码联网激活；之后无需互联网，学生机无需单独激活。
 - 启动窗口底部带版本号。等待秒数会从 0 继续增加，服务就绪后自动打开浏览器
 - 若仍失败，请查看 `%APPDATA%\微机教室考试系统\launcher.log` 与 `server.log`
 - 若 `server.log` 里出现 `No time zone found with key Asia/Shanghai`，请下载 **v1.2.11** 及以上
@@ -59,8 +60,9 @@ packaging\build_windows.bat
 
 1. 解压 zip 或运行安装程序
 2. 双击 **`ExamSystem.exe`** 或 **`启动考试系统.bat`**
-3. 浏览器自动打开，学生机访问窗口显示的 IP 地址（如 `http://192.168.1.100:8000`）
-4. 关闭命令行窗口即停止服务
+3. 浏览器自动打开教师机本机地址，首次使用输入授权序列码完成激活
+4. 学生机访问窗口显示的 IP 地址（如 `http://192.168.1.100:8000`）
+5. 关闭启动器窗口即停止服务
 
 数据保存在：`%APPDATA%\微机教室考试系统\`
 
@@ -73,7 +75,7 @@ packaging\build_windows.bat
 ### 环境要求
 
 - Python 3.10+
-- Node.js 18+（仅构建前端时需要）
+- Node.js 20+（构建前端及运行前端测试时需要）
 
 ### 一键启动
 
@@ -85,12 +87,14 @@ pip install -r backend/requirements.txt
 cd frontend && npm install && npm run build && cd ..
 
 # 3. 启动服务器（教师机运行）
-python run.py
+EXAM_LICENSE_SKIP=1 python run.py
 ```
 
 启动后终端会显示访问地址：
 - 教师机本地：`http://localhost:8000`
 - 学生机访问：`http://<教师机IP>:8000`
+
+`EXAM_LICENSE_SKIP=1` 仅用于未打包的开发/测试环境；PowerShell 请先执行 `$env:EXAM_LICENSE_SKIP="1"`，再运行 `python run.py`。打包程序忽略此变量。测试真实激活时取消该变量，并使用 Windows 教师机读取设备标识。
 
 ### 登录说明
 
@@ -228,7 +232,7 @@ D. 显卡
 
 ```bash
 # 终端 1：启动后端
-cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cd backend && EXAM_LICENSE_SKIP=1 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # 终端 2：启动前端开发服务器
 cd frontend && npm run dev
@@ -244,11 +248,14 @@ cd frontend && npm run dev
 
 ```bash
 python tests/test_regressions.py
+python tests/test_license_client.py
+python -m unittest discover -s license_server/tests -v
+npm --prefix frontend run test:license
 ```
 
 `tests/test_typing_e2e.mjs` 另外覆盖多道打字题的状态隔离、刷新恢复、不同学生的草稿隔离、交卷收集、试卷锁定后的名称编辑与课堂测试时长。考试草稿保存在当前浏览器标签页中，按学生与考试场次分别保存，不会同步到其他设备。
 
-完整测试还需要已构建的前端、Playwright（`npm ci`、`npx playwright install chromium`）和运行在 `http://localhost:8000` 的测试服务。完整测试会创建、修改和删除账号及考试数据，请为测试服务设置独立的 `EXAM_SYSTEM_DATA_DIR`，再运行 `python run.py`；另开终端运行 `python tests/run_all.py`。不要将完整测试指向实际使用中的服务。
+完整测试还需要已构建的前端、Playwright（`npm ci`、`npx playwright install chromium`）和运行在 `http://localhost:8000` 的测试服务。完整测试会创建、修改和删除账号及考试数据，请为测试服务设置独立的 `EXAM_SYSTEM_DATA_DIR` 和 `EXAM_LICENSE_SKIP=1`，再运行 `python run.py`；另开终端运行 `python tests/run_all.py`。不要将完整测试指向实际使用中的服务。
 
 已有学生开始考试后，系统禁止替换题目、修改时长及及格分、退回草稿，以保留答卷关联与评分依据；考试名称、说明及结束考试仍可维护。
 

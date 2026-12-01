@@ -58,6 +58,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          npm run test:license
           npm run build
 
       - name: Install dependencies
@@ -73,6 +74,10 @@ jobs:
           python tests/test_typing_utils.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/test_timeutil.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/test_license_client.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s license_server/tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: PyInstaller build
@@ -120,6 +125,15 @@ jobs:
               }
             }
             if (-not $healthy) { throw "Installed EXE did not serve the API and login page" }
+            $license = Invoke-RestMethod "http://127.0.0.1:$port/api/license/status" -TimeoutSec 2
+            if ($license.activated -ne $false -or $license.local -ne $true) {
+              throw "Fresh installation must require local activation"
+            }
+            $blocked = Invoke-WebRequest "http://127.0.0.1:$port/api/auth/student-classes" -SkipHttpErrorCheck -TimeoutSec 2
+            $errorBody = $blocked.Content | ConvertFrom-Json
+            if ($blocked.StatusCode -ne 403 -or $errorBody.detail.code -ne "license_required") {
+              throw "Unactivated installed EXE must block business APIs"
+            }
           } finally {
             Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
             $log = Join-Path $env:APPDATA "微机教室考试系统/launcher.log"
@@ -145,11 +159,10 @@ jobs:
             - **ExamSystem-Setup.exe**：Windows 安装程序。
             - **ExamSystem.zip**：便携版。解压整个压缩包后运行 ExamSystem.exe。
 
-            - 教师数据包包含学生账号、考试答卷和打字记录；管理员可以导出并导回全局数据。
-            - 考试时间到会自动交卷，到点后仍能提交当前答卷。
-            - 打字题刚开考就交卷不再被算成超高速度。选择题答案写成「B. CPU」时，按字母判分。
-            - 课堂测试刚结束时学生仍能交卷。文章删除后，已经开始的课堂测试仍可提交。
-            - 已停用学生不再显示为在线。正在答题的考试显示「继续答题」。
+            - 教师机首次使用需在启动器打开的本机地址输入序列码联网激活，之后可断开互联网组织考试；学生机无需单独激活。
+            - 激活页面支持网络恢复重试，教师完成激活后已打开的学生页面自动恢复。
+            - 授权文件绑定电脑，并发激活使用独立临时文件安全保存。升级保留数据时会保留授权文件。
+            - 版权主体更新为青岛明拓创意信息科技有限责任公司。
 
             学生需先绑定教师，才能看到该教师发布的任务。删除学生会同时删除考试和打字记录。已有教学数据的在职教师请使用禁用。卸载前如需保留数据，请先导出数据包。
           files: |

@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import os
 import re
 import socket
 import ssl
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -299,15 +301,20 @@ def status_for(local: bool) -> dict:
 def save_license(document: dict) -> None:
     path = license_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps({
+    content = json.dumps({
         "algorithm": document["algorithm"],
         "payload": document["payload"],
         "signature": document["signature"],
-    }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    os.replace(temporary, path)
-    if os.name != "nt":
-        os.chmod(path, 0o600)
+    }, ensure_ascii=False, separators=(",", ":"))
+    # Separate temporary files let concurrent activations finish independently.
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix="license-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 class _RejectRedirect(urllib.request.HTTPRedirectHandler):
@@ -365,6 +372,8 @@ def fetch_signed_license(serial: str, device_id: str, device_name: str) -> dict:
         raise LicenseError("无法连接授权服务器，请确认教师机可以访问互联网后重试", 503) from exc
     except TimeoutError as exc:
         raise LicenseError("无法连接授权服务器，请确认教师机可以访问互联网后重试", 503) from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise LicenseError("与授权服务器的连接中断，请稍后重试", 503) from exc
     if len(raw) > MAX_LICENSE_BYTES:
         raise LicenseError("授权服务器响应异常", 502)
     try:
@@ -383,7 +392,10 @@ def activate(serial: str, device_name: str = "") -> dict:
     device_id = current_device_id()
     document = fetch_signed_license(normalized, device_id, clean_device_name(device_name))
     payload = verify_document(document, device_id)
-    save_license(document)
+    try:
+        save_license(document)
+    except OSError as exc:
+        raise LicenseError("无法保存授权文件，请确认数据目录可写后重新激活", 500) from exc
     return {"activated": True, "customer": _display_customer(payload)}
 
 

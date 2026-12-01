@@ -1,15 +1,18 @@
 """教师机授权：验签、设备绑定、本机激活和业务接口拦截。不访问云端。"""
 import base64
 import hashlib
+import http.client
 import io
 import json
 import os
 import ssl
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -17,6 +20,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 _test_dir = tempfile.TemporaryDirectory(prefix="exam-license-client-")
 os.environ.pop("EXAM_LICENSE_SKIP", None)
@@ -188,7 +192,8 @@ class LicenseClientTests(unittest.TestCase):
             self.assertEqual(response.json()["customer"], "第一中学")
             self.assertEqual(fetch.call_args.args, (SERIAL, DEVICE, "第一教室教师机"))
             path = license_check.license_path()
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             saved = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(set(saved), {"algorithm", "payload", "signature"})
             self.assertEqual(self.local.get("/api/license/status").json()["customer"], "第一中学")
@@ -212,6 +217,81 @@ class LicenseClientTests(unittest.TestCase):
         self.assertEqual(license_check.license_path().read_bytes(), original)
         with mock.patch.object(license_check, "current_device_id", return_value=DEVICE):
             self.assertTrue(license_check.is_activated())
+
+    def test_concurrent_saves_do_not_share_a_temporary_file(self):
+        barrier = threading.Barrier(2)
+        replace = os.replace
+
+        def synchronized_replace(source, target):
+            barrier.wait(timeout=5)
+            replace(source, target)
+
+        document = self.sign()
+        with mock.patch.object(license_check.os, "replace", side_effect=synchronized_replace):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                list(pool.map(license_check.save_license, [document, document]))
+        self.assertEqual(json.loads(license_check.license_path().read_text()), document)
+        self.assertFalse(list(license_check.license_path().parent.glob("license-*.tmp")))
+
+    def test_save_failure_keeps_old_license_and_returns_actionable_error(self):
+        document = self.sign()
+        license_check.save_license(document)
+        original = license_check.license_path().read_bytes()
+        with mock.patch.object(license_check, "current_device_id", return_value=DEVICE), \
+             mock.patch.object(license_check, "fetch_signed_license", return_value=document), \
+             mock.patch.object(license_check.os, "replace", side_effect=PermissionError("read-only")):
+            response = self.local.post("/api/license/activate", json={"serial": SERIAL})
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("数据目录可写", response.json()["detail"])
+        self.assertEqual(license_check.license_path().read_bytes(), original)
+        self.assertFalse(list(license_check.license_path().parent.glob("license-*.tmp")))
+
+    def test_cloud_disconnect_returns_retryable_error(self):
+        for error in (ConnectionResetError("reset"), http.client.IncompleteRead(b"partial", 50)):
+            opener = mock.Mock()
+            opener.open.side_effect = error
+            with self.subTest(error=type(error).__name__), \
+                 mock.patch("urllib.request.build_opener", return_value=opener):
+                with self.assertRaises(LicenseError) as result:
+                    license_check.fetch_signed_license(SERIAL, DEVICE, "教师机")
+                self.assertEqual(result.exception.status_code, 503)
+                self.assertIn("重试", result.exception.message)
+
+    def test_real_cloud_issue_activate_and_offline_access(self):
+        from license_server.app import create_app, digest
+        from cryptography.hazmat.primitives import serialization
+
+        with tempfile.TemporaryDirectory() as cloud_dir:
+            Path(cloud_dir, "signing-key.pem").write_bytes(self.private.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            ))
+            cloud_app = create_app(cloud_dir, secure_cookie=False)
+            with cloud_app.state.db() as connection:
+                connection.execute("INSERT INTO licenses VALUES(?,?,?,?,?,?,1,?)",
+                                   ("integration", digest(SERIAL), "hint", "集成测试学校", "", 1, 1))
+            with TestClient(cloud_app) as cloud:
+                class CloudOpener:
+                    def open(self, request, timeout):
+                        response = cloud.post("/api/v1/activate", content=request.data,
+                                              headers={"Content-Type": "application/json"})
+                        if response.status_code != 200:
+                            raise urllib.error.HTTPError(request.full_url, response.status_code,
+                                                         "cloud", None, io.BytesIO(response.content))
+                        return io.BytesIO(response.content)
+
+                with mock.patch.object(license_check, "current_device_id", return_value=DEVICE), \
+                     mock.patch("urllib.request.build_opener", return_value=CloudOpener()):
+                    response = self.local.post("/api/license/activate", json={"serial": SERIAL})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.assertEqual(response.json()["customer"], "集成测试学校")
+                    # Repeating activation restores the same signed license and one device slot.
+                    self.assertEqual(self.local.post("/api/license/activate", json={"serial": SERIAL}).status_code, 200)
+                    with cloud_app.state.db() as connection:
+                        self.assertEqual(connection.execute("SELECT count(*) FROM devices").fetchone()[0], 1)
+                    with mock.patch("urllib.request.build_opener", side_effect=AssertionError("offline")):
+                        self.assertTrue(license_check.evaluate().activated)
+                        self.assertEqual(self.lan.get("/api/auth/student-classes").status_code, 200)
 
     def test_tamper_expiry_and_copied_file_are_rejected(self):
         with mock.patch.object(license_check, "current_device_id", return_value=DEVICE):

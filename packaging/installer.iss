@@ -3,7 +3,7 @@
 ; 本文件必须保存为带 BOM 的 UTF-8，否则在中文 Windows 上目录名会乱码，卸载会删错位置。
 
 #define MyAppName "微机教室考试系统"
-#define MyAppVersion "1.2.19"
+#define MyAppVersion "1.2.20"
 #define MyAppPublisher "青岛明拓创意信息科技有限责任公司"
 #define MyAppExeName "ExamSystem.exe"
 #define MyDataDir "微机教室考试系统"

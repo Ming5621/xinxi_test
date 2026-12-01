@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:license": "node --test tests/license.test.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
